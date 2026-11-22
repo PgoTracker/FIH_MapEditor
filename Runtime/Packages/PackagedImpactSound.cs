@@ -46,6 +46,8 @@ namespace FIHMapEditor
             ReleaseSound();
             if (bytes == null || (extension != ".wav" && extension != ".ogg"))
                 throw new ArgumentException("A packaged impact sound must be WAV or Ogg.");
+            // FMOD loads a file path here. Give each placement a temporary copy and
+            // remove it with the behavior, without modifying the installed package.
             string folder = Path.Combine(Path.GetTempPath(), "FIHMapEditor", "Impacts");
             Directory.CreateDirectory(folder);
             _filePath = Path.Combine(folder, Guid.NewGuid().ToString("N") + extension);
@@ -93,6 +95,8 @@ namespace FIHMapEditor
 
         private static bool IsPlayerCollision(Collision collision)
         {
+            // Broken case pieces can have rigidbodies too. Only the PlayerRef body
+            // counts as a player impact; debris does not trigger player-only audio.
             var other = collision.collider;
             if (other == null) return false;
             var body = other.attachedRigidbody;
@@ -104,6 +108,8 @@ namespace FIHMapEditor
         [HideFromIl2Cpp]
         public void PlayRemote(string soundHash, Vector3 point)
         {
+            // A peer may have a different package under the same map ID. Never play
+            // its event through a locally installed clip with different bytes.
             if (!string.Equals(_soundHash, soundHash, StringComparison.OrdinalIgnoreCase)) return;
             PlayAt(point);
         }
@@ -139,6 +145,7 @@ namespace FIHMapEditor
                 channel.setVolume(_volume);
                 channel.setPaused(false);
                 _channels.Add(channel);
+                // Bound overlapping one-shot channels while retaining short tails.
                 if (_channels.Count > 16)
                 {
                     _channels[0].stop();

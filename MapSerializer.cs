@@ -68,6 +68,8 @@ namespace FIHMapEditor
         public static void Save(MapFile map, string fileName)
         {
             Directory.CreateDirectory(MapsDir);
+            // A loaded package keeps its ZIP format when its last asset is removed,
+            // so saving the same slot still replaces the authoritative file.
             if ((map.PackageAssets?.Count ?? 0) > 0 || File.Exists(PackagePathFor(fileName)))
             {
                 MapPackage.Write(PackagePathFor(fileName), map);
@@ -103,6 +105,8 @@ namespace FIHMapEditor
 
         public static MapFile Load(string fileName)
         {
+            // If both formats exist for a slot, the package is the authoritative
+            // copy. Save removes the stale counterpart after writing successfully.
             if (File.Exists(PackagePathFor(fileName))) return MapPackage.Read(PackagePathFor(fileName));
             string json = File.ReadAllText(PathFor(fileName));
             var map = JsonSerializer.Deserialize<MapFile>(json, Options);
@@ -131,6 +135,7 @@ namespace FIHMapEditor
             try
             {
                 if (!Directory.Exists(MapsDir)) return result;
+                // One row per slot; prefer the ZIP if both file formats remain.
                 var files = new List<string>(Directory.GetFiles(MapsDir, "*" + MapPackage.Extension));
                 var packageSlots = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 foreach (var file in files)
@@ -139,8 +144,8 @@ namespace FIHMapEditor
                     if (!packageSlots.Contains(Path.GetFileName(file).Substring(0, Path.GetFileName(file).Length - EXTENSION.Length))) files.Add(file);
                 foreach (var file in files)
                 {
-                    // List view reads only enough JSON for a label/count. A malformed map stays
-                    // visible as a deletable row rather than making the whole hub fail.
+                    // A malformed map stays visible as a deletable row rather than
+                    // making the whole hub fail. Packages are fully validated here.
                     var info = new MapFileInfo
                     {
                         FileName = Path.GetFileName(file).Substring(0, Path.GetFileName(file).Length

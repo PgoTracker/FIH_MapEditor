@@ -42,6 +42,8 @@ namespace FIHMapEditor
 
         private static void Set(GameGround ground, string name, object value)
         {
+            // The game's Ground setters are nonpublic. Keep reflection in one place
+            // so packaged scripts expose stable, validated enum-based methods.
             var property = typeof(GameGround).GetProperty(name, BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic);
             var setter = property?.GetSetMethod(true);
             if (setter == null) throw new MissingMethodException("Game Ground." + name + " setter was not found.");

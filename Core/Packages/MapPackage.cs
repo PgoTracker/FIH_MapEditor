@@ -10,8 +10,9 @@ using System.Text.Json.Serialization;
 
 namespace FIHMapEditor
 {
-    // A single archive is the unit shared between players. Geometry/<name>.obj,
-    // Scripts/<name>.cs and Textures/<name>.png share the same name.
+    // A single archive is the unit shared between players. geometry/<name>.obj,
+    // scripts/<name>.cs, textures/<name>.png and sounds/<name>.wav|ogg
+    // associate optional behavior, appearance and audio with the same OBJ.
     public sealed class MapPackageAsset
     {
         public string Name { get; set; }
@@ -24,6 +25,8 @@ namespace FIHMapEditor
 
     public static class MapPackage
     {
+        // These limits apply before assets reach Unity or the script compiler. The
+        // compressed archive and its expanded contents are bounded separately.
         public const string Extension = ".fihmap.zip";
         public const string MapEntry = "map.fihmap.json";
         public const string SourcePrefix = "package://";
@@ -52,6 +55,8 @@ namespace FIHMapEditor
 
         public static bool IsValidName(string name)
         {
+            // Names become both ZIP entry names and C# class names. Restricting them
+            // to simple identifiers also prevents directory traversal in the archive.
             if (string.IsNullOrEmpty(name) || name.Length > 80) return false;
             if (!(name[0] >= 'A' && name[0] <= 'Z')
                 && !(name[0] >= 'a' && name[0] <= 'z') && name[0] != '_') return false;
@@ -70,6 +75,8 @@ namespace FIHMapEditor
             var assets = new Dictionary<string, MapPackageAsset>(StringComparer.OrdinalIgnoreCase);
             string mapJson = null;
             long uncompressedBytes = 0;
+            // Reject unexpected entries and case-only duplicates instead of silently
+            // accepting different interpretations on different file systems.
             foreach (var entry in zip.Entries)
             {
                 uncompressedBytes += entry.Length;
@@ -174,6 +181,7 @@ namespace FIHMapEditor
             foreach (var obj in map.Objects ?? new List<MapObjectData>())
                 ValidateSource(obj.Source, names.Contains);
 
+            // Finish and validate the ZIP before replacing an existing map file.
             string tmp = path + ".tmp";
             try
             {
@@ -214,6 +222,8 @@ namespace FIHMapEditor
 
         public static string CodeHash(IEnumerable<MapPackageAsset> assets)
         {
+            // Trust follows script contents, independent of ZIP ordering, textures,
+            // geometry and placements. Changing code requires approval again.
             using var sha = SHA256.Create();
             using var data = new MemoryStream();
             foreach (var asset in assets.Where(a => a.Script != null)
@@ -237,6 +247,7 @@ namespace FIHMapEditor
 
         private static byte[] ReadBytes(ZipArchiveEntry entry, int limit)
         {
+            // Check the actual decompressed stream as well as the ZIP length field.
             if (entry.Length > limit) throw new InvalidDataException("Package entry too large: " + entry.FullName);
             using var source = entry.Open();
             using var output = new MemoryStream();
@@ -258,6 +269,8 @@ namespace FIHMapEditor
 
         private static void ValidateImpactSound(byte[] bytes, string extension)
         {
+            // This checks the container signature; FMOD performs full audio decoding
+            // when a behavior first requests playback.
             if (bytes == null || bytes.Length < 12 || bytes.Length > MaxImpactSoundBytes)
                 throw new InvalidDataException("Impact sound must be 12 bytes to 4 MB.");
             bool wav = string.Equals(extension, ".wav", StringComparison.OrdinalIgnoreCase)

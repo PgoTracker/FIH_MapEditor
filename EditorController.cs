@@ -208,6 +208,8 @@ namespace FIHMapEditor
             PlacedManager = new PlacedObjectManager(Finder);
             PackageGeometry = new PackageGeometryRuntime();
             PackageBehaviors = new PackageBehaviorHost(Finder);
+            // Keep packaged sources in the normal catalog and placement lifecycle;
+            // only source resolution and behavior callbacks differ from game props.
             Catalog.PackageSourceResolver = PackageGeometry.Resolve;
             PlacedManager.OnPlaced = PackageBehaviors.OnPlaced;
             PlacedManager.OnRemoved = PackageBehaviors.OnRemoved;
@@ -434,6 +436,7 @@ namespace FIHMapEditor
                 }
 
                 Features.Update();
+                // Loaded map behaviors also run in Play and outside the editor UI.
                 if (Mode != EditorMode.Editor) PackageBehaviors.Update(Time.deltaTime);
                 UpdateAutosave();
             }
@@ -2569,6 +2572,7 @@ namespace FIHMapEditor
         public void UploadCurrentMap(bool editable)
         {
             if (!OnlineMaps.Configured) { ShowToast("Online maps not configured"); return; }
+            // The online library transports map JSON, not package binary entries.
             if (_packageAssets.Count > 0) { ShowToast("Packaged geometry maps must be shared as .fihmap.zip files"); return; }
             if (ReadOnly) { ShowToast("Play-only maps cannot be uploaded"); return; }
             if (!HasWorkingContent()) { ShowToast("Nothing to upload — the map is empty"); return; }
@@ -2988,6 +2992,8 @@ namespace FIHMapEditor
             PlacedManager.WipeAll();
             _packageAssets = map.PackageAssets ?? new List<MapPackageAsset>();
             _packageCodeHash = map.PackageCodeHash;
+            // Install assets before restoring placements; their package:// sources
+            // must resolve before the first object is cloned.
             PackageBehaviors.SetAssets(_packageAssets, _packageCodeHash);
             PackageGeometry.SetAssets(_packageAssets);
             Catalog.SetPackageEntries(PackageGeometry.Names);
@@ -3116,6 +3122,8 @@ namespace FIHMapEditor
 
         public void TrustCurrentPackageCode()
         {
+            // The UI exposes a deliberate enable action for untrusted C#; the host
+            // stores trust by script hash after compilation succeeds.
             if (!PackageBehaviors.HasCode) return;
             try
             {

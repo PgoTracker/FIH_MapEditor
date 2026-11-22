@@ -7,6 +7,8 @@ param(
     [Parameter(Mandatory = $true)][string]$OutputPath
 )
 
+# Standalone package builder for authors without Blender. Its name matching and
+# basic limits mirror MapPackage.Read so many invalid archives fail before launch.
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.IO.Compression
 
@@ -78,6 +80,7 @@ foreach ($file in $textures) { $totalBytes += $file.Length }
 foreach ($file in $sounds) { $totalBytes += $file.Length }
 if ($totalBytes -gt 64MB) { throw 'Package contents exceed 64 MB.' }
 foreach ($obj in @($map.Objects)) {
+    # Placement sources refer to geometry by package://<OBJ base name>.
     if ($obj.Source -like 'package://*') {
         $name = $obj.Source.Substring('package://'.Length)
         if (-not $names.Contains($name)) { throw "Map references missing OBJ: $name" }
@@ -89,6 +92,8 @@ $parent = [System.IO.Path]::GetDirectoryName($outputFile)
 [System.IO.Directory]::CreateDirectory($parent) | Out-Null
 $zip = [System.IO.Compression.ZipFile]::Open($outputFile, [System.IO.Compression.ZipArchiveMode]::Create)
 try {
+    # Entry names are rooted at the ZIP top level, not under a folder named after
+    # the map; MapPackage.Read expects map.fihmap.json at the archive root.
     [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $mapFile, 'map.fihmap.json') | Out-Null
     foreach ($file in $geometry) {
         [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $file.FullName, "geometry/$($file.BaseName).obj") | Out-Null

@@ -49,6 +49,8 @@ namespace FIHMapEditor
 
         public void SetPackageEntries(IEnumerable<string> names)
         {
+            // Catalog rescans rebuild game entries, so package entries have their
+            // own list and are merged again after each scan phase.
             Previews.InvalidatePackaged();
             Entries.RemoveAll(e => e.SourcePath != null && e.SourcePath.StartsWith(MapPackage.SourcePrefix, StringComparison.Ordinal));
             _packageEntries.Clear();

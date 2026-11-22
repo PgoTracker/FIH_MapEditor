@@ -136,6 +136,7 @@ namespace FIHMapEditor
 
         private readonly IMultiplayerEditorContext _c;
         private readonly Dictionary<ulong, Peer> _peers = new Dictionary<ulong, Peer>();
+        // Suppress duplicate or delayed impact packets independently per sender.
         private readonly Dictionary<ulong, long> _lastImpactSequence = new Dictionary<ulong, long>();
         private long _nextImpactSequence;
 
@@ -881,6 +882,8 @@ namespace FIHMapEditor
 
                     case MSG_IMPACT:
                     {
+                        // Only accept events from a live peer on the same map. The
+                        // receiver also verifies the clip hash before playback.
                         if (payload.Length > 1024
                             || !_peers.TryGetValue(senderId, out var peer)
                             || Time.unscaledTime - peer.LastHello >= PEER_TIMEOUT) break;
@@ -892,6 +895,8 @@ namespace FIHMapEditor
                             || env.Point?.Length != 3
                             || !float.IsFinite(env.Point[0]) || !float.IsFinite(env.Point[1])
                             || !float.IsFinite(env.Point[2])) break;
+                        // A reconnect can restart sequence numbers; the HELLO path
+                        // drops that sender's prior high-water mark on timeout.
                         if (_lastImpactSequence.TryGetValue(senderId, out long last)
                             && env.Sequence <= last) break;
                         _lastImpactSequence[senderId] = env.Sequence;

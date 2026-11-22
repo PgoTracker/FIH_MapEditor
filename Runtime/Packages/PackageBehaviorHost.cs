@@ -64,6 +64,8 @@ namespace FIHMapEditor
             foreach (float value in new[] { staticFriction, dynamicFriction, bounciness })
                 if (float.IsNaN(value) || value < 0f || value > 1f)
                     throw new ArgumentOutOfRangeException(nameof(staticFriction), "Friction and bounce must be between 0 and 1.");
+            // Materials are owned per placement so one scripted surface cannot
+            // change another. Restore the original collider materials on despawn.
             var previous = _physicsMaterial;
             var material = new PhysicsMaterial("FIH " + Name + " " + Uid)
             {
@@ -103,6 +105,8 @@ namespace FIHMapEditor
 
         internal void Cleanup()
         {
+            // Disabling or replacing package code must undo every collider override
+            // before releasing its per-placement Unity material.
             if (_impactSound != null) UnityEngine.Object.Destroy(_impactSound);
             _impactSound = null;
             foreach (var (collider, material) in _originalPhysics)
@@ -139,6 +143,8 @@ namespace FIHMapEditor
 
         public void SetAssets(List<MapPackageAsset> assets, string codeHash)
         {
+            // Loading a different package invalidates every compiled type and live
+            // instance. Only code with a previously approved hash runs automatically.
             ClearInstances();
             _types.Clear();
             _assets = assets ?? new List<MapPackageAsset>();
@@ -159,6 +165,8 @@ namespace FIHMapEditor
         {
             if (_codeHash == null) return;
             Directory.CreateDirectory(MapSerializer.MapsDir);
+            // Save trust only after successful compilation, then attach behaviors
+            // to placements that already existed when the user enabled the code.
             if (!Compile()) return;
             if (!IsTrusted()) File.AppendAllText(TrustPath, _codeHash + Environment.NewLine);
             foreach (var obj in placed) OnPlaced(obj);
@@ -171,6 +179,8 @@ namespace FIHMapEditor
             var trees = scripts.Select(a => CSharpSyntaxTree.ParseText(a.Script, path: a.Name + ".cs")).ToArray();
             var references = new List<MetadataReference>();
             var paths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            // Roslyn needs the assemblies already loaded by the game and editor so
+            // map scripts can use Unity, the game API and this package interface.
             foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
             {
                 if (assembly.IsDynamic) continue;
@@ -193,6 +203,8 @@ namespace FIHMapEditor
                 return false;
             }
             var assemblyLoaded = Assembly.Load(output.ToArray());
+            // A script participates only when a constructible class has the same
+            // name as its packaged OBJ and implements the behavior API.
             foreach (var asset in scripts)
             {
                 var type = assemblyLoaded.GetTypes().FirstOrDefault(t =>
@@ -219,6 +231,7 @@ namespace FIHMapEditor
                         _assets.FirstOrDefault(asset => string.Equals(asset.Name, name, StringComparison.OrdinalIgnoreCase)),
                         ImpactSync),
                 };
+                // The UID distinguishes separate placements of the same named OBJ.
                 _instances[placed.Uid] = instance;
                 instance.Behavior.OnSpawn(instance.Context);
                 MapEditorPlugin.Logger.LogInfo($"[PACKAGE] Started '{name}' behavior on object {placed.Uid}.");
@@ -243,6 +256,7 @@ namespace FIHMapEditor
 
         public void Update(float deltaTime)
         {
+            // Snapshot the values because behavior callbacks can remove placements.
             foreach (var instance in _instances.Values.ToArray())
             {
                 if (instance.Context.Root == null) continue;
@@ -253,6 +267,8 @@ namespace FIHMapEditor
 
         public void FixedUpdate(float fixedDeltaTime)
         {
+            // Physics-driven package behavior is opt-in; ordinary scripts retain
+            // their Update and lifecycle callbacks without implementing it.
             foreach (var instance in _instances.Values.ToArray())
             {
                 if (instance.Context.Root == null ||

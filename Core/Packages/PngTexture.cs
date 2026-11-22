@@ -16,6 +16,7 @@ namespace FIHMapEditor
 
         public static void ValidateHeader(byte[] png)
         {
+            // Restrict textures to the formats this decoder can actually expand.
             if (png == null || png.Length < 33 || png.Length > MapPackage.MaxTextureBytes)
                 throw new InvalidDataException("Invalid PNG texture size.");
             for (int i = 0; i < Signature.Length; i++)
@@ -39,6 +40,7 @@ namespace FIHMapEditor
             int rowBytes = checked(width * channels);
             int stride = checked(rowBytes + 1);
             int expected = checked(stride * height);
+            // PNG may split one zlib stream across several IDAT chunks.
             using var idat = new MemoryStream();
             int offset = 8;
             bool ended = false;
@@ -54,6 +56,8 @@ namespace FIHMapEditor
             }
             if (!ended || idat.Length == 0) throw new InvalidDataException("PNG has no complete image data.");
 
+            // Require exactly one filter byte and one full row of pixels per scanline;
+            // otherwise a small PNG header could inflate into unbounded image data.
             byte[] filtered = new byte[expected];
             idat.Position = 0;
             try
@@ -79,6 +83,7 @@ namespace FIHMapEditor
                 int start = y * stride;
                 byte filter = filtered[start];
                 if (filter > 4) throw new InvalidDataException("Unsupported PNG row filter.");
+                // PNG stores each row as a delta from neighboring decoded bytes.
                 for (int x = 0; x < rowBytes; x++)
                 {
                     int left = x >= channels ? current[x - channels] : 0;

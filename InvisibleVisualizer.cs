@@ -34,6 +34,8 @@ namespace FIHMapEditor
         private const float SHOW_RANGE = 90f;
         private const int MAX_BOXES = 120;
         private const float REFRESH_INTERVAL = 8f;
+        // Bound both collider count and elapsed work each frame; some game scenes
+        // contain enough colliders for a full scan to stall the editor.
         private const int SCAN_BATCH_SIZE = 64;
         private const double SCAN_BUDGET_MS = 2.0;
 
@@ -130,6 +132,8 @@ namespace FIHMapEditor
                         break;
                 }
 
+                // Keep the previous complete snapshot visible until the replacement
+                // scan finishes; never expose a partly populated object list.
                 if (_scanIndex == _scanColliders.Length)
                 {
                     _entries.Clear();

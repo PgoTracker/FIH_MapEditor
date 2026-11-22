@@ -30,6 +30,8 @@ namespace FIHMapEditor
 
         public void SetAssets(IEnumerable<MapPackageAsset> assets)
         {
+            // Map switches release all generated Unity resources. Templates persist
+            // across level loads only while their source package remains active.
             foreach (var template in _templates.Values)
                 if (template != null) UnityEngine.Object.Destroy(template);
             foreach (var mesh in _meshes)
@@ -70,6 +72,8 @@ namespace FIHMapEditor
                 mesh.RecalculateBounds();
                 _meshes.Add(mesh);
 
+                // The ordinary placement path clones this inactive source for each
+                // map object, so repeated names produce independent instances.
                 template = new GameObject("Package_" + name);
                 template.SetActive(false);
                 UnityEngine.Object.DontDestroyOnLoad(template);
@@ -112,6 +116,8 @@ namespace FIHMapEditor
                     renderer.sharedMaterial = material;
                 }
                 else MapEditorPlugin.Logger.LogWarning($"[PACKAGE] No compatible shader found for '{name}'; texture cannot render.");
+                // Use the same mesh for rendering and collision to match authored
+                // geometry. Placement configures its ground and collision layer.
                 template.AddComponent<MeshCollider>().sharedMesh = mesh;
                 _templates[name] = template;
                 MapEditorPlugin.Logger.LogInfo($"[PACKAGE] Loaded OBJ '{name}' ({verts.Length} vertices, {obj.Triangles.Length / 3} triangles).");
@@ -126,6 +132,8 @@ namespace FIHMapEditor
 
         private static Material FindVisibleOpaqueMaterial()
         {
+            // Prefer an actual loaded level material: a shader found by name alone
+            // may lack a usable variant in the shipped player build.
             Material fallback = null;
             foreach (var renderer in UnityEngine.Object.FindObjectsOfType<MeshRenderer>())
             {

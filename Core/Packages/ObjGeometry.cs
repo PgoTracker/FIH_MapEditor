@@ -6,6 +6,8 @@ using System.Text;
 
 namespace FIHMapEditor
 {
+    // Parses the OBJ subset used by exported map meshes into Unity-ready arrays.
+    // Material groups are deliberately ignored: a package has one texture per OBJ.
     public sealed class ObjGeometry
     {
         public float[] Vertices { get; private set; }
@@ -25,6 +27,8 @@ namespace FIHMapEditor
             var outputNormals = new List<float>();
             var outputUvs = new List<float>();
             var triangles = new List<int>();
+            // OBJ indexes positions, UVs and normals independently. One Unity vertex
+            // is needed for each distinct combination, including UV and normal seams.
             var unique = new Dictionary<string, int>(StringComparer.Ordinal);
             bool hasNormals = true;
             using var reader = new StringReader(new UTF8Encoding(false, true).GetString(bytes));
@@ -72,6 +76,7 @@ namespace FIHMapEditor
                             }
                             face[i - 1] = index;
                         }
+                        // Fan triangulation preserves the face's listed winding.
                         for (int i = 1; i < face.Length - 1; i++)
                         {
                             if (triangles.Count >= 1500000) throw new InvalidDataException("OBJ has too many faces.");
@@ -101,6 +106,7 @@ namespace FIHMapEditor
 
         private static int Index(string token, int count)
         {
+            // Negative OBJ indexes refer backward from the current end of the array.
             if (!int.TryParse(token, NumberStyles.Integer, CultureInfo.InvariantCulture, out int parsed) || parsed == 0)
                 throw new InvalidDataException("Invalid OBJ index.");
             int index = parsed > 0 ? parsed - 1 : count + parsed;
