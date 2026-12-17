@@ -65,14 +65,14 @@ namespace FIHMapEditor
                 MapEditorPlugin.Logger.LogInfo($"[GIZMO] Shader: {shader.name} (on-top={overlayCapable})");
 
                 _root = new GameObject("FIH_Gizmo");
-                UnityEngine.Object.DontDestroyOnLoad(_root);
+                UnityEngine.Object.DontDestroyOnLoad(MapEditorPlugin.Track(_root));
                 for (int i = 0; i < 3; i++)
                 {
                     var go = new GameObject($"FIH_Gizmo_Axis{i}");
                     go.transform.SetParent(_root.transform, false);
                     var lr = go.AddComponent<LineRenderer>();
                     lr.useWorldSpace = true;
-                    var mat = new Material(shader);
+                    var mat = MapEditorPlugin.Track(new Material(shader));
                     try
                     {
                         if (mat.HasProperty("_ZTest"))

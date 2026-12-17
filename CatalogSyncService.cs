@@ -242,7 +242,8 @@ namespace FIHMapEditor
             // Coalesce: wait a fixed window so other scans can pile in. No Unity API
             // past the first await — Time.* is main-thread-only and this continues
             // on a worker thread (reading it there throws under IL2CPP).
-            await Task.Delay(TimeSpan.FromSeconds(PUSH_BATCH_WINDOW)).ConfigureAwait(false);
+            try { await Task.Delay(TimeSpan.FromSeconds(PUSH_BATCH_WINDOW), _shutdown.Token).ConfigureAwait(false); }
+            catch (OperationCanceledException) { return; }
 
             // Snapshot + reset the queue atomically: anything added during the
             // wait will be picked up on a future push cycle, not lost.
@@ -286,7 +287,7 @@ namespace FIHMapEditor
                 using var req = new HttpRequestMessage(HttpMethod.Post, $"{Supabase.Url}/rest/v1/rpc/push_catalog");
                 Supabase.AddAuth(req);
                 req.Content = new StringContent(JsonSerializer.Serialize(args, Json), Encoding.UTF8, "application/json");
-                using var resp = await Supabase.Http.SendAsync(req).ConfigureAwait(false);
+                using var resp = await Supabase.Http.SendAsync(req, _shutdown.Token).ConfigureAwait(false);
                 string body = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
                 if (!resp.IsSuccessStatusCode)
                 {
@@ -378,7 +379,7 @@ namespace FIHMapEditor
                     using var req = new HttpRequestMessage(HttpMethod.Post, url);
                     Supabase.AddAuth(req);
                     req.Content = new StringContent(JsonSerializer.Serialize(args, Json), Encoding.UTF8, "application/json");
-                    using var resp = await Supabase.Http.SendAsync(req).ConfigureAwait(false);
+                    using var resp = await Supabase.Http.SendAsync(req, _shutdown.Token).ConfigureAwait(false);
                     string body = await resp.Content.ReadAsStringAsync().ConfigureAwait(false);
                     if (!resp.IsSuccessStatusCode)
                     {
@@ -447,6 +448,9 @@ namespace FIHMapEditor
         // per-session pull cache (a new scene should pull its own) and any
         // pending push batches (those rows will be re-queued by the next Scan
         // anyway, no need to wait around).
+        private readonly System.Threading.CancellationTokenSource _shutdown = new System.Threading.CancellationTokenSource();
+        public void Shutdown() => _shutdown.Cancel();
+
         public void Reset()
         {
             _pulledThisSession.Clear();

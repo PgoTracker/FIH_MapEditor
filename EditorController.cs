@@ -81,7 +81,8 @@ namespace FIHMapEditor
         // Actions posted from network callback threads to run on the Unity main thread.
         private readonly System.Collections.Concurrent.ConcurrentQueue<Action> _mainThread
             = new System.Collections.Concurrent.ConcurrentQueue<Action>();
-        public void RunOnMainThread(Action a) { if (a != null) _mainThread.Enqueue(a); }
+        private volatile bool _disposed;
+        public void RunOnMainThread(Action a) { if (!_disposed && a != null) _mainThread.Enqueue(a); }
 
         // In-flight undo capture: filled when a transform edit / marker drag begins,
         // pushed onto the stack when it ends (only if something actually changed).
@@ -514,6 +515,19 @@ namespace FIHMapEditor
             }
         }
 
+        internal void Shutdown()
+        {
+            _disposed = true;
+            CatalogSync?.Shutdown();
+            _mainThread.Clear();
+            _mapsHub?.Close();
+            VoiceLinePlayer.Stop();
+            Xray.HideAll();
+            BlankCanvas.Restore();
+            LevelEdits.RestoreAll();
+            OnLeftGameScene();
+        }
+
         private void OnLeftGameScene()
         {
             if (CursorFree) SetCursorFree(false);
@@ -814,7 +828,7 @@ namespace FIHMapEditor
             if (_goalProxy == null)
             {
                 _goalProxy = new GameObject("FIH_GoalProxy");
-                UnityEngine.Object.DontDestroyOnLoad(_goalProxy);
+                UnityEngine.Object.DontDestroyOnLoad(MapEditorPlugin.Track(_goalProxy));
             }
             return _goalProxy;
         }
@@ -824,7 +838,7 @@ namespace FIHMapEditor
             if (_spawnProxy == null)
             {
                 _spawnProxy = new GameObject("FIH_SpawnProxy");
-                UnityEngine.Object.DontDestroyOnLoad(_spawnProxy);
+                UnityEngine.Object.DontDestroyOnLoad(MapEditorPlugin.Track(_spawnProxy));
             }
             return _spawnProxy;
         }
@@ -834,7 +848,7 @@ namespace FIHMapEditor
             if (_checkpointProxy == null)
             {
                 _checkpointProxy = new GameObject("FIH_CheckpointProxy");
-                UnityEngine.Object.DontDestroyOnLoad(_checkpointProxy);
+                UnityEngine.Object.DontDestroyOnLoad(MapEditorPlugin.Track(_checkpointProxy));
             }
             return _checkpointProxy;
         }
@@ -844,7 +858,7 @@ namespace FIHMapEditor
             if (_resetProxy == null)
             {
                 _resetProxy = new GameObject("FIH_ResetProxy");
-                UnityEngine.Object.DontDestroyOnLoad(_resetProxy);
+                UnityEngine.Object.DontDestroyOnLoad(MapEditorPlugin.Track(_resetProxy));
             }
             return _resetProxy;
         }
@@ -854,7 +868,7 @@ namespace FIHMapEditor
             if (_ballProxy == null)
             {
                 _ballProxy = new GameObject("FIH_BallProxy");
-                UnityEngine.Object.DontDestroyOnLoad(_ballProxy);
+                UnityEngine.Object.DontDestroyOnLoad(MapEditorPlugin.Track(_ballProxy));
             }
             return _ballProxy;
         }
@@ -864,7 +878,7 @@ namespace FIHMapEditor
             if (_soccerGoalProxy == null)
             {
                 _soccerGoalProxy = new GameObject("FIH_SoccerGoalProxy");
-                UnityEngine.Object.DontDestroyOnLoad(_soccerGoalProxy);
+                UnityEngine.Object.DontDestroyOnLoad(MapEditorPlugin.Track(_soccerGoalProxy));
             }
             return _soccerGoalProxy;
         }
@@ -874,7 +888,7 @@ namespace FIHMapEditor
             if (_scoreboardProxy == null)
             {
                 _scoreboardProxy = new GameObject("FIH_ScoreboardProxy");
-                UnityEngine.Object.DontDestroyOnLoad(_scoreboardProxy);
+                UnityEngine.Object.DontDestroyOnLoad(MapEditorPlugin.Track(_scoreboardProxy));
             }
             return _scoreboardProxy;
         }
@@ -884,7 +898,7 @@ namespace FIHMapEditor
             if (_voiceProxy == null)
             {
                 _voiceProxy = new GameObject("FIH_VoiceProxy");
-                UnityEngine.Object.DontDestroyOnLoad(_voiceProxy);
+                UnityEngine.Object.DontDestroyOnLoad(MapEditorPlugin.Track(_voiceProxy));
             }
             return _voiceProxy;
         }
@@ -894,7 +908,7 @@ namespace FIHMapEditor
             if (_multiProxy == null)
             {
                 _multiProxy = new GameObject("FIH_MultiProxy");
-                UnityEngine.Object.DontDestroyOnLoad(_multiProxy);
+                UnityEngine.Object.DontDestroyOnLoad(MapEditorPlugin.Track(_multiProxy));
             }
             return _multiProxy;
         }
