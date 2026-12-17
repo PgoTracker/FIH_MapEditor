@@ -7,10 +7,35 @@ using System;
 
 namespace FIHMapEditor
 {
-    [BepInPlugin("com.flippingishard.mapeditor", "FIH Custom Map Editor", "0.16.3")]
+    [BepInPlugin("com.flippingishard.mapeditor", "FIH Custom Map Editor", "0.16.4")]
     public class MapEditorPlugin : BasePlugin
     {
         internal static ManualLogSource Logger { get; private set; }
+
+        private UnityEngine.GameObject _host;
+        private static readonly System.Collections.Generic.List<UnityEngine.Object> Owned =
+            new System.Collections.Generic.List<UnityEngine.Object>();
+
+        internal static T Track<T>(T resource) where T : UnityEngine.Object
+        {
+            Owned.Add(resource);
+            return resource;
+        }
+
+        public override bool Unload()
+        {
+            if (_host != null)
+            {
+                _host.SetActive(false);
+                UnityEngine.Object.DestroyImmediate(_host);
+                _host = null;
+            }
+            foreach (var resource in Owned)
+                if (resource != null) UnityEngine.Object.DestroyImmediate(resource);
+            Owned.Clear();
+            Supabase.Http.CancelPendingRequests();
+            return true;
+        }
 
         public override void Load()
         {
@@ -22,7 +47,7 @@ namespace FIHMapEditor
                 // Register our custom MonoBehaviour with IL2CPP before using AddComponent
                 ClassInjector.RegisterTypeInIl2Cpp<MapEditorBehaviour>();
 
-                var go = new GameObject("FIHMapEditor");
+                var go = _host = new GameObject("FIHMapEditor");
                 GameObject.DontDestroyOnLoad(go);
                 go.AddComponent<MapEditorBehaviour>();
 
@@ -49,6 +74,12 @@ namespace FIHMapEditor
         private float _timer = 0f;
         private float _nextAttempt = 2f;   // first attempt after 2s
         private const float RETRY_INTERVAL = 3f;
+
+        void OnDestroy()
+        {
+            _controller?.Shutdown();
+            _controller = null;
+        }
 
         void Awake()
         {

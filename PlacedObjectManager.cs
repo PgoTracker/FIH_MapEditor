@@ -171,7 +171,7 @@ namespace FIHMapEditor
             {
                 _spawnRoot = new GameObject("FIH_SpawnRoot");
                 _spawnRoot.SetActive(false);
-                UnityEngine.Object.DontDestroyOnLoad(_spawnRoot);
+                UnityEngine.Object.DontDestroyOnLoad(MapEditorPlugin.Track(_spawnRoot));
             }
             return _spawnRoot;
         }
@@ -180,7 +180,7 @@ namespace FIHMapEditor
         {
             if (_mapRoot == null)
             {
-                _mapRoot = new GameObject("FIH_MapObjectsRoot");
+                _mapRoot = MapEditorPlugin.Track(new GameObject("FIH_MapObjectsRoot"));
             }
             return _mapRoot;
         }

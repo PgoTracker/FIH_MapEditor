@@ -75,10 +75,10 @@ namespace FIHMapEditor
                 // Visual helpers survive scene reloads and are explicitly hidden/reused by
                 // their owner, avoiding allocation every selection frame.
                 _go = new GameObject(_name);
-                UnityEngine.Object.DontDestroyOnLoad(_go);
+                UnityEngine.Object.DontDestroyOnLoad(MapEditorPlugin.Track(_go));
                 _lr = _go.AddComponent<LineRenderer>();
                 _lr.useWorldSpace = true;
-                _lr.material = new Material(shader);
+                _lr.material = MapEditorPlugin.Track(new Material(shader));
                 _mat = _lr.material;
                 _colorProp = _mat == null ? -1
                     : _mat.HasProperty(BaseColorId) ? BaseColorId
